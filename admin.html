@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Map Settings</title>
+    <style>
+        body { font-family: sans-serif; background: #f4f4f4; padding: 20px; }
+        .admin-container { max-width: 600px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin: 0 auto 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        input[type="text"], input[type="url"], textarea, select, input[type="color"] { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .btn { color: white; border: none; padding: 12px 15px; cursor: pointer; border-radius: 4px; font-weight: bold; width: 100%; font-size: 16px; margin-bottom: 10px; }
+        .btn-primary { background: #B91C1C; }
+        .btn-primary:hover { background: #8a1414; }
+        .btn-danger { background: #333; }
+        .btn-danger:hover { background: #000; }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+        .back-link { display: block; text-align: center; margin-top: 20px; color: #555; text-decoration: none; font-weight: bold; }
+        .back-link:hover { color: #B91C1C; }
+        hr { border: 0; border-top: 1px solid #eee; margin: 30px 0; }
+        .cat-list { list-style: none; padding: 0; }
+        .cat-list li { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee; }
+        .cat-color-dot { width: 15px; height: 15px; border-radius: 50%; display: inline-block; margin-right: 10px; vertical-align: middle; }
+        .btn-small-del { background: #ff4d4d; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="admin-container">
+    <h2 id="form-title">Standort hinzufügen</h2>
+    <form id="location-form">
+        <div class="form-group">
+            <label>Name</label>
+            <input type="text" id="loc-name" required>
+        </div>
+        <div class="form-group">
+            <label>Adresse (für automatische Koordinaten)</label>
+            <input type="text" id="loc-adresse" placeholder="z.B. Alexanderplatz 1, Berlin" required>
+        </div>
+        <div class="form-group">
+            <label>Dienste (Mehrfachauswahl)</label>
+            <select id="loc-categories" multiple size="5" required></select>
+        </div>
+        <div class="form-group">
+            <label>Beschreibung (Max 500 Zeichen)</label>
+            <textarea id="loc-desc" maxlength="500" rows="4" required></textarea>
+        </div>
+                <div class="form-group">
+            <label>Google Maps Link (Optional)</label>
+            <input type="url" id="loc-gmaps" placeholder="https://maps.app.goo.gl/... oder leer lassen">
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="btn-save-loc">Speichern</button>
+        <button type="button" class="btn btn-danger" id="btn-delete-loc" style="display:none;">Diesen Standort löschen</button>
+    </form>
+    <a href="index.html" class="back-link">← Zurück zur Karte</a>
+</div>
+
+<div class="admin-container">
+    <h2>Dienste (Kategorien) verwalten</h2>
+    <ul id="categories-list" class="cat-list"></ul>
+    <hr>
+    <h3>Neuen Dienst hinzufügen</h3>
+    <form id="category-form">
+        <div class="form-group">
+            <label>Name des Dienstes</label>
+            <input type="text" id="cat-name" required>
+        </div>
+        <div class="form-group">
+            <label>Farbe (Hex-Code)</label>
+            <input type="color" id="cat-color" value="#B91C1C" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Dienst hinzufügen</button>
+    </form>
+</div>
+
+<script>
+    // --- Data Initialization ---
+    const DEFAULT_CATEGORIES = {
+        'sozialeberatung': { label: 'Allgemeine Soziale Beratung', color: '#121212' },
+        'integration': { label: 'Integration in Arbeit', color: '#555555' },
+        'familienhilfe': { label: 'Kinder-, Jugend- und Familienhilfe', color: '#999999' },
+        'frauenhaus': { label: 'Frauenhaus', color: '#E63946' },
+        'kleiderkammer': { label: 'Kleiderkammer', color: '#CCCCCC' }
+    };
+
+    let categories = JSON.parse(localStorage.getItem('map_categories'));
+    if (!categories) {
+        categories = DEFAULT_CATEGORIES;
+        localStorage.setItem('map_categories', JSON.stringify(categories));
+    }
+
+    // --- State for Edit Mode ---
+    const urlParams = new URLSearchParams(window.location.search);
+    const editId = urlParams.get('edit');
+    let existingLat = null;
+    let existingLng = null;
+
+    // --- Render Categories into Select & List ---
+    function renderCategories() {
+        const select = document.getElementById('loc-categories');
+        const list = document.getElementById('categories-list');
+        select.innerHTML = '';
+        list.innerHTML = '';
+
+        Object.entries(categories).forEach(([id, cat]) => {
+            // Populate select
+            const option = document.createElement('option');
+            option.value = id;
+            option.textContent = cat.label;
+            select.appendChild(option);
+
+            // Populate manage list
+            const li = document.createElement('li');
+            li.innerHTML = `
+                <div><span class="cat-color-dot" style="background:${cat.color}"></span>${cat.label}</div>
+                <button type="button" class="btn-small-del" onclick="deleteCategory('${id}')">Löschen</button>
+            `;
+            list.appendChild(li);
+        });
+    }
+
+    renderCategories();
+
+    // --- Add New Category ---
+    document.getElementById('category-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('cat-name').value;
+        const color = document.getElementById('cat-color').value;
+        
+        // Generate a safe ID for the category (lowercase, no spaces)
+        const id = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+        
+        if (categories[id]) {
+            alert('Ein Dienst mit ähnlichem Namen existiert bereits.');
+            return;
+        }
+
+        categories[id] = { label: name, color: color };
+        localStorage.setItem('map_categories', JSON.stringify(categories));
+        renderCategories();
+        document.getElementById('category-form').reset();
+    });
+
+    // --- Delete Category ---
+    window.deleteCategory = function(id) {
+        if(confirm("Dienst wirklich löschen?")) {
+            delete categories[id];
+            localStorage.setItem('map_categories', JSON.stringify(categories));
+            renderCategories();
+        }
+    };
+
+    // --- Pre-fill Form if Editing ---
+    if (editId) {
+        document.getElementById('form-title').textContent = 'Standort bearbeiten';
+        document.getElementById('btn-save-loc').textContent = 'Aktualisieren';
+        document.getElementById('btn-delete-loc').style.display = 'block';
+
+        const locations = JSON.parse(localStorage.getItem('map_locations') || '[]');
+        const locToEdit = locations.find(l => l.id === editId || l.id === Number(editId));
+
+        if (locToEdit) {
+            document.getElementById('loc-name').value = locToEdit.name;
+            document.getElementById('loc-adresse').value = locToEdit.adresse;
+            document.getElementById('loc-desc').value = locToEdit.desc;
+            document.getElementById('loc-gmaps').value = locToEdit.gmapsLink || '';
+            existingLat = locToEdit.lat;
+            existingLng = locToEdit.lng;
+
+            // Select existing categories
+            const select = document.getElementById('loc-categories');
+            Array.from(select.options).forEach(opt => {
+                if (locToEdit.categories && locToEdit.categories.includes(opt.value)) {
+                    opt.selected = true;
+                }
+            });
+        }
+    }
+
+    // --- Save / Update Location ---
+    document.getElementById('location-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const submitBtn = document.getElementById('btn-save-loc');
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Koordinaten werden geladen...';
+
+        const adresse = document.getElementById('loc-adresse').value;
+        let lat = existingLat || 0;
+        let lng = existingLng || 0;
+
+        // Geocode if it's a new location, OR if the address string was changed
+        const locations = JSON.parse(localStorage.getItem('map_locations') || '[]');
+        const currentLoc = locations.find(l => l.id === editId || l.id === Number(editId));
+        const addressChanged = currentLoc ? currentLoc.adresse !== adresse : true;
+
+        if (addressChanged) {
+            try {
+                const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(adresse)}`);
+                const geoData = await geoRes.json();
+                if (geoData.length > 0) {
+                    lat = parseFloat(geoData[0].lat);
+                    lng = parseFloat(geoData[0].lon);
+                } else {
+                    alert("Adresse konnte nicht auf der Karte gefunden werden. Bitte überprüfen.");
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = editId ? 'Aktualisieren' : 'Speichern';
+                    return;
+                }
+            } catch (error) {
+                alert("Fehler bei der Adressensuche.");
+                submitBtn.disabled = false;
+                submitBtn.textContent = editId ? 'Aktualisieren' : 'Speichern';
+                return;
+            }
+        }
+
+        const categorySelect = document.getElementById('loc-categories');
+        const selectedCategories = Array.from(categorySelect.selectedOptions).map(opt => opt.value);
+
+        const newLocationData = {
+            id: editId ? editId : Date.now().toString(),
+            name: document.getElementById('loc-name').value,
+            adresse: adresse,
+            categories: selectedCategories,
+            desc: document.getElementById('loc-desc').value,
+            gmapsLink: document.getElementById('loc-gmaps').value,
+            lat: lat,
+            lng: lng
+        };
+
+        let updatedLocations;
+        if (editId) {
+            updatedLocations = locations.map(l => (l.id === editId || l.id === Number(editId)) ? newLocationData : l);
+            alert('Standort aktualisiert!');
+        } else {
+            updatedLocations = [...locations, newLocationData];
+            alert('Standort erfolgreich gespeichert!');
+        }
+
+        localStorage.setItem('map_locations', JSON.stringify(updatedLocations));
+        window.location.href = 'index.html'; // Redirect back to map
+    });
+
+    // --- Delete Location ---
+    document.getElementById('btn-delete-loc').addEventListener('click', () => {
+        if (confirm("Diesen Standort wirklich endgültig löschen?")) {
+            let locations = JSON.parse(localStorage.getItem('map_locations') || '[]');
+            locations = locations.filter(l => l.id !== editId && l.id !== Number(editId));
+            localStorage.setItem('map_locations', JSON.stringify(locations));
+            alert("Standort gelöscht.");
+            window.location.href = 'index.html';
+        }
+    });
+</script>
+</body>
+</html>

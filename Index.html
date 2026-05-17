@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Map</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="styles.css">
+    
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+    
+    <script src="data.js" defer></script>
+    <script src="app.js" defer></script>
+</head>
+<body>
+
+    <svg class="svg-defs">
+        <defs>
+            <filter id="raised-shadow" x="-30%" y="-30%" width="160%" height="160%">
+                <feDropShadow dx="8" dy="8" stdDeviation="12" flood-color="#b3b3b3" flood-opacity="0.5" result="dark"/>
+                <feMerge result="shadows"><feMergeNode in="dark"/></feMerge>
+                <feComposite in="shadows" in2="SourceGraphic" operator="out"/>
+            </filter>
+            <filter id="raised-active-shadow" x="-50%" y="-50%" width="200%" height="200%">
+                <feDropShadow dx="12" dy="12" stdDeviation="16" flood-color="#999999" flood-opacity="0.2" result="dark"/>
+                <feMerge result="shadows"><feMergeNode in="dark"/></feMerge>
+                <feComposite in="shadows" in2="SourceGraphic" operator="out"/>
+            </filter>
+        </defs>
+    </svg>
+
+    <div id="leaflet-map"></div>
+
+    <button id="btn-toggle-sidebar" class="sidebar-toggle-btn">☰ Filter</button>
+
+    <div class="sidebar collapsed" id="sidebar">
+        <div class="header">
+            <div>
+                <h1>Standorte & Pfarreien</h1>
+                <p>Interaktive Karte der Einrichtungen.</p>
+            </div>
+            <button id="btn-minimize-sidebar" class="btn-icon" title="Minimieren">➖</button>
+        </div>
+
+        <div class="filter-section">
+            <h3>Kategorien filtern</h3>
+            <div class="tags-container" id="filter-container">
+                </div>
+        </div>
+
+        <div class="form-section">
+            <button id="btn-admin" onclick="window.location.href='admin.html'">⚙️ Verwaltung (Admin)</button>
+        </div>
+    </div>
+
+    <div id="info-card" class="info-card">
+        <h3 id="card-title">Location Name</h3>
+        <ul id="card-categories-list" class="popup-tags"></ul>
+        <div class="info-card-details">
+            <p id="card-desc" class="card-desc">Description...</p>
+            <button id="btn-close-card" class="btn-card">Schließen</button>
+        </div>
+    </div>
+
+    <div class="custom-map-controls">
+        <button id="btn-reset" class="control-icon" title="Ansicht zurücksetzen">⟲</button>
+        <div class="zoom-group">
+            <button id="btn-zoom-in" class="control-icon" title="Hineinzoomen">＋</button>
+            <button id="btn-zoom-out" class="control-icon" title="Herauszoomen">－</button>
+        </div>
+    </div>
+
+</body>
+</html>
